@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 use ureq::{Agent, http::Uri};
+mod auth;
 
 #[derive(Args)]
 struct Content {
@@ -20,9 +21,18 @@ struct Content {
 #[command(
     name = "farlook",
     version,
-    after_help = "Set FARLOOK_API_KEY and optionally FARLOOK_BASE_URL (default https://farlook.dev)."
+    after_help = "Run farlook login or set FARLOOK_API_KEY. Custom FARLOOK_BASE_URL requires FARLOOK_API_KEY."
 )]
 enum Command {
+    /// Verify and save your workspace API key.
+    Login,
+    /// Verify the active key and show permissions and available credits.
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Remove the saved key from this computer.
+    Logout,
     Search {
         query: String,
         #[arg(long, value_parser=clap::value_parser!(u8).range(1..=10))]
@@ -128,10 +138,7 @@ struct Client {
 }
 
 impl Client {
-    fn new() -> Result<Self> {
-        let key = env::var("FARLOOK_API_KEY").unwrap_or_default();
-        ensure!(!key.trim().is_empty(), "set FARLOOK_API_KEY");
-        let base = env::var("FARLOOK_BASE_URL").unwrap_or_else(|_| "https://farlook.dev".into());
+    fn new(base: &str, key: &str) -> Result<Self> {
         let uri: Uri = base.parse().context("invalid FARLOOK_BASE_URL")?;
         let host = uri.host().context("missing API host")?;
         ensure!(
@@ -248,8 +255,23 @@ impl Client {
 
 fn run(command: Command) -> Result<ExitCode> {
     use Command::*;
-    let api = Client::new()?;
+    if matches!(command, Logout) {
+        auth::logout()?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let (api, source) = auth::connect(&command)?;
     let (data, wait) = match command {
+        Login => return Ok(ExitCode::SUCCESS),
+        Logout => unreachable!(),
+        Status { json } => {
+            let mut status = auth::verify(&api)?;
+            status["source"] = json!(source);
+            if !json {
+                auth::display(&status, source);
+                return Ok(ExitCode::SUCCESS);
+            }
+            (status, false)
+        }
         Usage => (api.call("usage", None)?, false),
         Job { id, wait } => (api.job(&id)?, wait),
         Monitor { action } => {

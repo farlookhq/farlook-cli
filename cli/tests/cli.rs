@@ -99,6 +99,48 @@ fn api(binary: &Path, replies: &[Value], run: impl FnOnce(Client)) -> Vec<(Strin
 }
 
 #[test]
+fn check_status() {
+    let status = json!({"authenticated":true,"scopes":["search"],"credits":null});
+    let calls = api(Path::new(CLI), &[status], |client| {
+        let out = client.run(&["status", "--json"], 0);
+        let data: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(data["source"], "FARLOOK_API_KEY");
+        assert_eq!(data["scopes"], json!(["search"]));
+        assert!(!data.to_string().contains("test-key"));
+    });
+    assert_eq!(calls[0].0, "GET /v1/auth/status");
+}
+
+#[cfg(unix)]
+#[test]
+fn unattended_and_logout() {
+    let home = tempfile::tempdir().unwrap();
+    let cli = || {
+        let mut cmd = Command::new(CLI);
+        cmd.env("HOME", home.path())
+            .env_remove("FARLOOK_API_KEY")
+            .env_remove("FARLOOK_BASE_URL");
+        cmd
+    };
+    for action in ["login", "usage", "status"] {
+        let out = execute(cli().arg(action), 1);
+        assert!(String::from_utf8_lossy(&out.stderr).contains("farlook login"));
+    }
+    let dir = home.path().join(".farlook");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("api-key"), "private").unwrap();
+    let out = execute(
+        cli()
+            .env("FARLOOK_BASE_URL", "http://localhost")
+            .arg("usage"),
+        1,
+    );
+    assert!(String::from_utf8_lossy(&out.stderr).contains("custom API origins"));
+    execute(cli().arg("logout"), 0);
+    assert!(!dir.join("api-key").exists());
+}
+
+#[test]
 fn monitor() {
     check_monitor(Path::new(CLI));
 }
