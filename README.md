@@ -4,13 +4,19 @@ Search the web, extract pages, crawl sites and manage monitors from the terminal
 
 ## Install or update
 
-Run in Bash or Zsh on Linux and macOS, or Command Prompt on Windows 10/11:
+Linux and macOS:
 
 ```sh
-mkdir fl-setup && curl -fsSL https://farlook.dev/install | tar -xf - && "./fl-setup/run.cmd"
+curl -fsSL https://farlook.dev/install | bash
 ```
 
-The installer downloads the matching x64 or ARM64 executable and checks its SHA-256 before installation. Restart your terminal if prompted. [Manual downloads and checksums](https://github.com/farlookhq/farlook-cli/releases/latest).
+Windows (PowerShell):
+
+```powershell
+irm https://farlook.dev/install.ps1 | iex
+```
+
+The installer downloads the matching x64 or ARM64 executable and checks its SHA-256 before installation. Restart your terminal if prompted. [Manual downloads and checksums](https://github.com/farlookhq/cli/releases/latest).
 
 ## Quick start
 

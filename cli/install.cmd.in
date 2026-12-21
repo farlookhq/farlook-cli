@@ -14,7 +14,7 @@ if /i "%arch%"=="AMD64" (
   echo Unsupported Windows architecture.
   goto failed
 )
-if not defined FARLOOK_DOWNLOAD_URL set "FARLOOK_DOWNLOAD_URL=https://github.com/farlookhq/farlook-cli/releases/download/v@version@"
+if not defined FARLOOK_DOWNLOAD_URL set "FARLOOK_DOWNLOAD_URL=https://github.com/farlookhq/cli/releases/download/v@version@"
 set "dest=%USERPROFILE%\.farlook\bin"
 if not exist "%dest%" mkdir "%dest%"
 set "tmpfile=%dest%\farlook-%RANDOM%-%RANDOM%.tmp"
@@ -54,7 +54,7 @@ elif [ -e "$bin/farlook" ]; then
   exit 1
 fi
 tmp=$(mktemp "$dir/.farlook.XXXXXXXX")
-curl -fsSL "${FARLOOK_DOWNLOAD_URL:-https://github.com/farlookhq/farlook-cli/releases/download/v@version@}/farlook-$asset" -o "$tmp"
+curl -fsSL "${FARLOOK_DOWNLOAD_URL:-https://github.com/farlookhq/cli/releases/download/v@version@}/farlook-$asset" -o "$tmp"
 if command -v sha256sum >/dev/null; then
   hash=$(sha256sum "$tmp")
 else
