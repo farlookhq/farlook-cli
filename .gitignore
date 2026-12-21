@@ -1,7 +1,6 @@
 target/
 /public/cli/
 /dist/
-node_modules/
 .env
 .env.*
 !.env.example

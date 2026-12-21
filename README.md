@@ -30,8 +30,7 @@ In PowerShell 7+, set `$env:FARLOOK_API_KEY = Read-Host 'Farlook API key' -MaskI
 ## Development
 
 ```sh
-cargo build --manifest-path cli/Cargo.toml --locked
-FARLOOK_TEST_BINARY="$PWD/cli/target/debug/farlook" bun test tests/cli.test.mjs
+cargo test --locked --manifest-path cli/Cargo.toml
 ```
 
 ## Distribution
@@ -44,7 +43,9 @@ mkdir -p public/cli
 id=$(docker create farlook-cli)
 docker cp "$id:/dist/." public/cli/
 docker rm "$id"
-bun test tests/cli-install.test.mjs
+cargo test --locked --manifest-path cli/Cargo.toml -- --include-ignored
 ```
+
+The installer test uses a temporary home and a local download server. On Windows run it only on disposable CI runners because the installer updates the user PATH.
 
 For a release, update the version in `cli/Cargo.toml` and `cli/Cargo.lock`, then push the matching `vX.Y.Z` tag. CI tests installation on all six platforms before publishing the executables, installer and `SHA256SUMS`.
