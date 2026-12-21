@@ -20,18 +20,19 @@ The installer downloads the matching x64 or ARM64 executable and checks its SHA-
 
 ## Quick start
 
-Create a [workspace API key](https://farlook.dev/dashboard/keys) with the scopes you need. In Bash:
+Create a [workspace API key](https://farlook.dev/dashboard/keys) with the scopes you need. Paste it at the hidden prompt:
 
 ```bash
-read -rs -p 'Farlook API key: ' FARLOOK_API_KEY
-export FARLOOK_API_KEY
-farlook usage
+farlook login
+farlook status
 farlook search 'PostgreSQL indexing' --limit 5
 farlook extract https://www.postgresql.org/about/ --format text
 farlook --help
 ```
 
-In PowerShell 7+, set `$env:FARLOOK_API_KEY = Read-Host 'Farlook API key' -MaskInput`. Keep keys out of scripts, logs and issues. `usage` is free; other commands may spend workspace credits.
+The first interactive API command also prompts for a missing key. Login verifies the key before storing it in plain text at `~/.farlook/api-key` (0600 on Unix). `farlook logout` deletes the local copy. Revoke keys in the dashboard. `farlook status --json` lists permissions and shows credits only with the `usage` scope. Login and status are free.
+
+In automation, set `FARLOOK_API_KEY` through your secret store. It takes precedence over a saved key and is required for custom API origins. Non-interactive commands never prompt.
 
 ## Development
 
