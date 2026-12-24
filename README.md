@@ -34,6 +34,24 @@ The first interactive API command also prompts for a missing key. Login verifies
 
 In automation, set `FARLOOK_API_KEY` through your secret store. It takes precedence over a saved key and is required for custom API origins. Non-interactive commands never prompt.
 
+## Read archived pages
+
+Use a workspace key with the `extract` scope. Dates are cutoffs at 00:00 UTC.
+Check the capture timestamps in the response. Farlook never substitutes live content.
+
+```sh
+farlook rewind https://www.php.net/ --timeline
+farlook rewind https://www.php.net/ --as-of 2026-12-01 --compare-as-of 2026-12-24
+farlook contents https://www.php.net/ https://www.python.org/ --as-of 2026-12-24
+farlook extract https://www.php.net/ --snapshot-as-of 2026-12-24 --summary --semantic --query "security fixes"
+```
+
+`--as-of` aliases `--snapshot-as-of`. Contents accepts 1 to 10 URLs. Check `statuses`
+for missing captures. Use `--no-text` to omit Markdown or `rewind --html` for raw HTML.
+A timeline or page costs one credit, a diff costs two. AI summaries and semantic
+highlights together add one credit per page if delivered. `--highlights` uses keyword
+matches at no extra cost. See the [Rewind reference](https://farlook.dev/docs/rewind).
+
 ## Development
 
 ```sh

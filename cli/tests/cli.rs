@@ -217,6 +217,66 @@ fn check_batch(binary: &Path) {
 }
 
 #[test]
+fn archive_commands_preserve_cutoffs_and_never_fall_back_to_live() {
+    let u = "https://www.php.net/";
+    let d = "2026-12-01";
+    let end = "2026-12-24";
+    let calls = api(
+        Path::new(CLI),
+        &[json!({}), json!({}), json!({}), json!({}), json!({})],
+        |c| {
+            c.run(&["rewind", u, "--timeline"], 0);
+            c.run(&["rewind", u, "--as-of", d, "--compare-as-of", end], 0);
+            c.run(&["rewind", u, "--snapshot-as-of", d, "--html"], 0);
+            c.run(
+                &[
+                    "contents",
+                    u,
+                    "https://example.org/",
+                    "--as-of",
+                    d,
+                    "--semantic",
+                    "--query",
+                    "PHP",
+                    "--no-text",
+                ],
+                0,
+            );
+            c.run(&["extract", u, "--snapshot-as-of", d, "--summary"], 0);
+            c.run(&["rewind", u], 1);
+            c.run(&["rewind", u, "--timeline", "--summary"], 1);
+            c.run(&["contents", u], 1);
+            c.run(&["extract", u, "--semantic"], 1);
+        },
+    );
+    assert_eq!(
+        calls,
+        [
+            (
+                "POST /v1/rewind".into(),
+                json!({"url":u,"formats":["timeline"]})
+            ),
+            (
+                "POST /v1/rewind".into(),
+                json!({"url":u,"snapshotAsOf":d,"compareAsOf":end,"formats":["diff"]})
+            ),
+            (
+                "POST /v1/rewind".into(),
+                json!({"url":u,"snapshotAsOf":d,"formats":["html"]})
+            ),
+            (
+                "POST /v1/contents".into(),
+                json!({"ids":[u,"https://example.org/"],"snapshotAsOf":d,"text":false,"highlights":{"semantic":true,"query":"PHP"}})
+            ),
+            (
+                "POST /v1/extract".into(),
+                json!({"url":u,"snapshotAsOf":d,"summary":{"query":""}})
+            ),
+        ]
+    );
+}
+
+#[test]
 fn invalid_schema_never_sends_a_paid_request() {
     check_schema(Path::new(CLI));
 }

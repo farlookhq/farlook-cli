@@ -17,6 +17,43 @@ struct Content {
     format: Option<String>,
 }
 
+#[derive(Args)]
+struct Analysis {
+    /// Request an AI summary.
+    #[arg(long)]
+    summary: bool,
+    /// Return matching passages.
+    #[arg(long)]
+    highlights: bool,
+    /// Request semantic highlights.
+    #[arg(long)]
+    semantic: bool,
+    /// Focus the summary or highlights on this topic.
+    #[arg(long)]
+    query: Option<String>,
+}
+
+impl Analysis {
+    fn apply(self, body: &mut Value, allowed: bool) -> Result<()> {
+        ensure!(
+            self.query.is_none() || self.summary || self.highlights || self.semantic,
+            "--query needs --summary, --highlights or --semantic"
+        );
+        ensure!(
+            allowed || !(self.summary || self.highlights || self.semantic),
+            "analysis requires an archived Markdown page"
+        );
+        if self.summary {
+            body["summary"] = json!({"query": self.query.as_deref().unwrap_or_default()});
+        }
+        if self.highlights || self.semantic {
+            body["highlights"] =
+                json!({"query": self.query.unwrap_or_default(), "semantic": self.semantic});
+        }
+        Ok(())
+    }
+}
+
 #[derive(Parser)]
 #[command(
     name = "farlook",
@@ -44,8 +81,41 @@ enum Command {
         url: String,
         #[arg(long)]
         schema: Option<PathBuf>,
+        /// Read an archived page instead of fetching the live URL.
+        #[arg(long, alias = "as-of")]
+        snapshot_as_of: Option<String>,
+        #[command(flatten)]
+        analysis: Analysis,
         #[command(flatten)]
         content: Content,
+    },
+    /// Read an archived page, list captures or compare two cutoffs.
+    Rewind {
+        url: String,
+        /// UTC day (YYYY-MM-DD) or capture timestamp.
+        #[arg(long, alias = "as-of", required_unless_present = "timeline")]
+        snapshot_as_of: Option<String>,
+        /// Later UTC cutoff for a line diff.
+        #[arg(long, conflicts_with_all = ["timeline", "html"])]
+        compare_as_of: Option<String>,
+        #[arg(long, conflicts_with = "html")]
+        timeline: bool,
+        /// Request raw archived HTML instead of Markdown.
+        #[arg(long)]
+        html: bool,
+        #[command(flatten)]
+        analysis: Analysis,
+    },
+    /// Read up to ten archived URLs at a common UTC cutoff.
+    Contents {
+        #[arg(required=true, num_args=1..=10)]
+        urls: Vec<String>,
+        #[arg(long, alias = "as-of")]
+        snapshot_as_of: String,
+        #[arg(long)]
+        no_text: bool,
+        #[command(flatten)]
+        analysis: Analysis,
     },
     BatchExtract {
         #[arg(required=true, num_args=1..=20)]
@@ -337,12 +407,58 @@ fn run(command: Command) -> Result<ExitCode> {
             }
             (api.submit("search", body, content)?, false)
         }
+        Rewind {
+            url,
+            snapshot_as_of,
+            compare_as_of,
+            timeline,
+            html,
+            analysis,
+        } => {
+            let mut body = json!({"url":url});
+            if let Some(date) = snapshot_as_of {
+                body["snapshotAsOf"] = json!(date);
+            }
+            let format = if let Some(end) = compare_as_of {
+                body["compareAsOf"] = json!(end);
+                "diff"
+            } else if timeline {
+                "timeline"
+            } else if html {
+                "html"
+            } else {
+                "markdown"
+            };
+            body["formats"] = json!([format]);
+            analysis.apply(&mut body, format == "markdown")?;
+            (api.call("rewind", Some(body))?, false)
+        }
+        Contents {
+            urls,
+            snapshot_as_of,
+            no_text,
+            analysis,
+        } => {
+            let mut body = json!({"ids":urls, "snapshotAsOf":snapshot_as_of, "text":!no_text});
+            analysis.apply(&mut body, true)?;
+            (api.call("contents", Some(body))?, false)
+        }
         Extract {
             url,
             schema,
+            snapshot_as_of,
+            analysis,
             content,
         } => {
             let mut body = json!({"url":url});
+            ensure!(
+                !analysis.summary || schema.is_none(),
+                "choose --schema or --summary"
+            );
+            analysis.apply(&mut body, snapshot_as_of.is_some())?;
+            if let Some(date) = snapshot_as_of {
+                body["snapshotAsOf"] = json!(date);
+            }
             if let Some(file) = schema {
                 let schema: Value = serde_json::from_slice(&fs::read(file)?)?;
                 ensure!(schema["type"] == "object", "expected an object schema");
